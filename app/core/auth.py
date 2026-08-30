@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 from secrets import compare_digest
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Request, Security
+from fastapi.security import APIKeyHeader
 
 from app.core.errors import GatewayError
 
@@ -31,8 +33,17 @@ class APIKeyAuthenticator:
         return ClientIdentity(name=matched_identity)
 
 
-async def get_client_identity(request: Request) -> ClientIdentity:
-    raw_key = request.headers.get("X-API-Key")
+_api_key_header = APIKeyHeader(
+    name="X-API-Key",
+    scheme_name="APIKeyHeader",
+    auto_error=False,
+)
+
+
+async def get_client_identity(
+    request: Request,
+    raw_key: Annotated[str | None, Security(_api_key_header)],
+) -> ClientIdentity:
     identity = request.app.state.authenticator.authenticate(raw_key)
     request.state.client_identity = identity.name
     return identity

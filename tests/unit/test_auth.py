@@ -1,7 +1,9 @@
 import pytest
 
 from app.core.auth import APIKeyAuthenticator
+from app.core.config import Settings
 from app.core.errors import GatewayError
+from app.main import create_app
 
 
 def test_authenticator_returns_named_identity():
@@ -20,3 +22,17 @@ def test_authenticator_rejects_missing_and_invalid_keys(raw_key):
     assert error.value.code == "invalid_api_key"
     assert error.value.status_code == 401
     assert error.value.retryable is False
+
+
+def test_openapi_exposes_x_api_key_authorization():
+    app = create_app(Settings(client_api_keys="frontend:key-a"))
+
+    schema = app.openapi()
+
+    security_scheme = schema["components"]["securitySchemes"]["APIKeyHeader"]
+    assert security_scheme == {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+    }
+    assert {"APIKeyHeader": []} in schema["paths"]["/chat"]["post"]["security"]
